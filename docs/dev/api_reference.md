@@ -136,6 +136,7 @@ tags: [noblepunk, dev, api, reference]
 Процедурный генератор WAV-звуков (6 плееров в пуле) и **фоновой дворянской музыки (фортепиано + скрипка)** без внешних аудиофайлов:
 - `toggle_mute() -> bool` — включает/выключает весь звук (SFX + музыка).
 - `toggle_music() -> bool` — отдельно включает/выключает фоновую музыку (кнопка в настройках `⚙`).
+- `change_music_volume(delta_vol: float) -> float` — меняет громкость музыки (`0.0..1.0`, шаг `±10%`).
 - `play_sfx(sfx_name: String)` — проигрывает звук (`click`, `paper`, `coin`, `chop`, `hammer`, `build`, `chime`, `day`, `alert`, `victory`).
 - `_process(delta)` — плавный равномощный кроссфейд (`cos`/`sin`, ~2.6 сек) между дневной и ночной темами по `GameState.is_night()`.
 - `_setup_music_players()` — запускает 2 зацикленных `AudioStreamPlayer` (`_music_day` и `_music_night`).

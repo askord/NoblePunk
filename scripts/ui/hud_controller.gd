@@ -54,6 +54,8 @@ var _sound_lbl: Label
 var _trader_btn: Button
 
 var _main_menu: Control
+var _main_menu_close_btn: Button
+var _has_active_session := false
 var _modal_layer: Control
 var _intro_index := 0
 
@@ -494,8 +496,10 @@ func _build_bottom_area() -> void:
 	_tile_grid.add_child(sound_tile)
 
 	_tile_grid.add_child(_make_big_tile_btn("menu", "В меню", func():
+		_has_active_session = true
 		GameState.in_main_menu = true
 		_close_modal()
+		_main_menu_close_btn.visible = true
 		_main_menu.visible = true
 		_set_hud_visible(false)
 	, C_BRASS_SOFT))
@@ -597,9 +601,21 @@ func _build_main_menu() -> void:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(v)
 
+	# Верхняя строка главного меню с крестиком ✕ (для возврата в текущую игру!)
+	var top_row := HBoxContainer.new()
 	var emblem := _make_label("❖  XVIII – XIX ВЕК  ❖", 13, C_BRASS)
+	emblem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	emblem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(emblem)
+	top_row.add_child(emblem)
+	_main_menu_close_btn = _make_icon_only_btn("close", func():
+		_main_menu.visible = false
+		GameState.in_main_menu = false
+		_set_hud_visible(true)
+	, C_BRASS_SOFT, C_BG_BTN, Vector2(_sc(38), _sc(38)), _sc(18))
+	_main_menu_close_btn.tooltip_text = "Вернуться в игру"
+	_main_menu_close_btn.visible = _has_active_session
+	top_row.add_child(_main_menu_close_btn)
+	v.add_child(top_row)
 
 	var title := _make_label("NOBLEPUNK", 44, C_GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -616,6 +632,7 @@ func _build_main_menu() -> void:
 	v.add_child(_sep())
 
 	v.add_child(_make_button("Начать игру (Сюжет — Глава I)", func():
+		_has_active_session = true
 		_main_menu.visible = false
 		_set_hud_visible(true)
 		GameState.start_new_game()
@@ -626,6 +643,7 @@ func _build_main_menu() -> void:
 	if GameState.has_save_file:
 		v.add_child(_make_button("Продолжить сохранение", func():
 			if GameState.load_game():
+				_has_active_session = true
 				_main_menu.visible = false
 				_set_hud_visible(true)
 		, C_BRASS, 44, 15))
@@ -1088,10 +1106,18 @@ func _close_modal() -> void:
 
 func _open_settings_modal() -> void:
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(_sc(460), 0)
+	v.custom_minimum_size = Vector2(_sc(480), 0)
 	v.add_theme_constant_override("separation", 10)
-	v.add_child(_make_label("Настройки", 20, C_GOLD))
+
+	var hdr := HBoxContainer.new()
+	var title := _make_label("Настройки", 20, C_GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hdr.add_child(title)
+	hdr.add_child(_make_icon_only_btn("close", _close_modal, C_BRASS_SOFT, C_BG_BTN, Vector2(_sc(38), _sc(38)), _sc(18)))
+	v.add_child(hdr)
 	v.add_child(_sep())
+
 	v.add_child(_make_label("Масштаб интерфейса:", 14, C_PARCHMENT))
 	var sr := HBoxContainer.new()
 	sr.add_theme_constant_override("separation", 8)
@@ -1104,22 +1130,49 @@ func _open_settings_modal() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sr.add_child(b)
 	v.add_child(sr)
-	v.add_child(_make_icon_action_btn("sound_on" if AudioManager.music_enabled else "sound_off", "Музыка: Вкл" if AudioManager.music_enabled else "Музыка: Выкл", func():
+
+	v.add_child(_sep())
+	v.add_child(_make_label("Фоновая музыка:", 14, C_PARCHMENT))
+	var mr := HBoxContainer.new()
+	mr.add_theme_constant_override("separation", 8)
+	mr.alignment = BoxContainer.ALIGNMENT_CENTER
+	var vol_lbl := _make_label("%d%%" % int(round(AudioManager.music_volume * 100.0)), 16, C_GOLD)
+	vol_lbl.custom_minimum_size = Vector2(_sc(64), 0)
+	vol_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vol_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var minus_b := _make_icon_only_btn("minus", func():
+		var nv := AudioManager.change_music_volume(-0.10)
+		vol_lbl.text = "%d%%" % int(round(nv * 100.0))
+	, C_BRASS, C_BG_BTN, Vector2(_sc(52), _sc(44)), _sc(22))
+	var plus_b := _make_icon_only_btn("plus", func():
+		var nv := AudioManager.change_music_volume(0.10)
+		vol_lbl.text = "%d%%" % int(round(nv * 100.0))
+	, C_BRASS, C_BG_BTN, Vector2(_sc(52), _sc(44)), _sc(22))
+	var mute_m := _make_icon_action_btn("sound_on" if AudioManager.music_enabled else "sound_off", "Вкл" if AudioManager.music_enabled else "Выкл", func():
 		AudioManager.toggle_music()
 		_open_settings_modal()
-	, C_BRASS, 44, 14))
+	, C_BRASS_SOFT, 44, 13)
+	mute_m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mr.add_child(minus_b)
+	mr.add_child(vol_lbl)
+	mr.add_child(plus_b)
+	mr.add_child(mute_m)
+	v.add_child(mr)
+
+	v.add_child(_sep())
 	v.add_child(_make_icon_action_btn("save", "Сохранить игру", func(): GameState.save_game(), C_BRASS, 44, 14))
 	v.add_child(_make_icon_action_btn("center_shield", "Сбросить камеру", func():
 		world_node.reset_camera()
 		_close_modal()
 	, C_BRASS_SOFT, 44, 14))
 	v.add_child(_make_icon_action_btn("menu", "Выйти в главное меню", func():
+		_has_active_session = true
 		GameState.in_main_menu = true
 		_close_modal()
+		_main_menu_close_btn.visible = true
 		_main_menu.visible = true
 		_set_hud_visible(false)
 	, C_BRASS_SOFT, 44, 14))
-	v.add_child(_make_button("Закрыть", _close_modal, C_GOLD, 40, 14))
 	_show_modal(v)
 
 func _rebuild_all_ui() -> void:
@@ -1603,6 +1656,7 @@ func _open_sandbox_picker() -> void:
 		var cdef: Dictionary = StoryData.CROPS[cid]
 		var chosen: String = cid
 		var b := _make_button("%s · %s" % [cdef["name"], StoryData.CROP_WORKSHOPS[cid]], func():
+			_has_active_session = true
 			_close_modal()
 			_main_menu.visible = false
 			_set_hud_visible(true)

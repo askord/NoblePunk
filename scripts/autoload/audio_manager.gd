@@ -5,6 +5,7 @@ extends Node
 
 var muted: bool = false
 var music_enabled: bool = true
+var music_volume: float = 0.70 # 0.0 .. 1.0 (регулируется кнопками − / + в настройках)
 
 var _cache := {}
 var _player_pool: Array[AudioStreamPlayer] = []
@@ -36,9 +37,14 @@ func _process(delta: float) -> void:
 		_music_night.volume_db = -80.0
 		return
 
-	# Равномощный кроссфейд (cos / sin)
-	var day_gain := cos(_music_blend * PI * 0.5)
-	var night_gain := sin(_music_blend * PI * 0.5)
+	# Равномощный кроссфейд (cos / sin) с учётом пользовательской громкости музыки
+	var master_gain := clampf(music_volume, 0.0, 1.0)
+	if master_gain <= 0.001:
+		_music_day.volume_db = -80.0
+		_music_night.volume_db = -80.0
+		return
+	var day_gain := cos(_music_blend * PI * 0.5) * master_gain
+	var night_gain := sin(_music_blend * PI * 0.5) * master_gain
 	_music_day.volume_db = MUSIC_VOL_DB + linear_to_db(maxf(0.0001, day_gain))
 	_music_night.volume_db = MUSIC_VOL_DB + linear_to_db(maxf(0.0001, night_gain))
 
@@ -49,6 +55,12 @@ func toggle_mute() -> bool:
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
 	return music_enabled
+
+func change_music_volume(delta_vol: float) -> float:
+	music_volume = clampf(snappedf(music_volume + delta_vol, 0.05), 0.0, 1.0)
+	if music_volume > 0.0 and not music_enabled:
+		music_enabled = true
+	return music_volume
 
 func play_sfx(sfx_name: String) -> void:
 	if muted or not _cache.has(sfx_name):
