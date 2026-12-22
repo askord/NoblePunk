@@ -1104,6 +1104,10 @@ func _open_settings_modal() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sr.add_child(b)
 	v.add_child(sr)
+	v.add_child(_make_icon_action_btn("sound_on" if AudioManager.music_enabled else "sound_off", "Музыка: Вкл" if AudioManager.music_enabled else "Музыка: Выкл", func():
+		AudioManager.toggle_music()
+		_open_settings_modal()
+	, C_BRASS, 44, 14))
 	v.add_child(_make_icon_action_btn("save", "Сохранить игру", func(): GameState.save_game(), C_BRASS, 44, 14))
 	v.add_child(_make_icon_action_btn("center_shield", "Сбросить камеру", func():
 		world_node.reset_camera()

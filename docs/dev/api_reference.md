@@ -4,7 +4,7 @@ tags: [noblepunk, dev, api, reference]
 
 # Справочник скриптов и методов (API Reference)
 
-> Актуально для **`v1.4.4`** (`versionCode 12`).
+> Актуально для **`v1.5.0`** (`versionCode 13`).
 
 ---
 
@@ -133,10 +133,16 @@ tags: [noblepunk, dev, api, reference]
 
 ## 3. `scripts/autoload/audio_manager.gd` (Singleton `AudioManager`, `extends Node`)
 
-Процедурный генератор WAV-звуков в памяти (6 плееров в пуле, без внешних аудиофайлов):
-- `toggle_mute() -> bool` — включает/выключает звук.
+Процедурный генератор WAV-звуков (6 плееров в пуле) и **фоновой дворянской музыки (фортепиано + скрипка)** без внешних аудиофайлов:
+- `toggle_mute() -> bool` — включает/выключает весь звук (SFX + музыка).
+- `toggle_music() -> bool` — отдельно включает/выключает фоновую музыку (кнопка в настройках `⚙`).
 - `play_sfx(sfx_name: String)` — проигрывает звук (`click`, `paper`, `coin`, `chop`, `hammer`, `build`, `chime`, `day`, `alert`, `victory`).
-- `_build_sounds()`, `_make_wav()`, `_pack_sample()`, `_tone()`, `_dual_tone()`, `_chord()`, `_noise_burst()`, `_impact_wood()` — синтез волн `16-bit PCM` `22050 Гц`.
+- `_process(delta)` — плавный равномощный кроссфейд (`cos`/`sin`, ~2.6 сек) между дневной и ночной темами по `GameState.is_night()`.
+- `_setup_music_players()` — запускает 2 зацикленных `AudioStreamPlayer` (`_music_day` и `_music_night`).
+- `_compose_day_waltz()` — дневной дворянский вальс (3/4, `G major`, арпеджио фортепиано + певучая скрипка, ~18.7 сек цикл).
+- `_compose_night_nocturne()` — ночной ноктюрн (4/4, `E minor`, глубокое фортепиано + приглушённая скрипка, ~30.7 сек цикл).
+- `_add_piano_note(...)`, `_add_violin_note(...)`, `_midi_hz(m)`, `_finalize_loop(buf, lp_alpha)` — синтез тембров с вибрато, камерным эхо (завёрнутым в цикл) и low-pass фильтром.
+- `_build_sounds()`, `_make_wav()`, `_pack_sample()`, `_tone()`, `_dual_tone()`, `_chord()`, `_noise_burst()`, `_impact_wood()` — синтез SFX `16-bit PCM` `22050 Гц`.
 
 ---
 
