@@ -681,6 +681,49 @@ func _refresh_quests() -> void:
 	for ch in _quest_list.get_children():
 		ch.queue_free()
 
+	if GameState.sandbox_mode:
+		_quest_title_lbl.text = "Сектора (%d/6)" % GameState.get_unlocked_sector_count()
+		for sid in ["east_valley", "nw_grove", "north_ridge", "ne_river", "se_road", "sw_wilds"]:
+			var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+			var owned: bool = GameState.is_sector_unlocked(sid)
+			var can_buy: bool = (not owned) and GameState.is_sector_req_met(sid) and GameState.gold >= int(sec["cost_gold"])
+			var scard := PanelContainer.new()
+			scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var border := C_GREEN if owned else (C_GOLD if can_buy else C_BRASS_SOFT)
+			scard.add_theme_stylebox_override("panel", _panel_style(C_BG_CARD, border, 10, 2, 10, 7))
+			scard.mouse_filter = Control.MOUSE_FILTER_STOP
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 10)
+			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			scard.add_child(h)
+			var icw := CenterContainer.new()
+			icw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icw.add_child(UIIcon.new("quest_check" if owned else "quest_diamond", Vector2(_sc(20), _sc(20)), C_GOLD if can_buy else C_MUTED))
+			h.add_child(icw)
+			var tv := VBoxContainer.new()
+			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tv.add_theme_constant_override("separation", 1)
+			tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var lt := _make_label(sec["name"], 13, C_GREEN if owned else (C_GOLD if can_buy else C_PARCHMENT), true)
+			var sub_txt := "Выкуплено!" if owned else ("%d зол. · %s" % [int(sec["cost_gold"]), sec["req_text"]])
+			var ls := _make_label(sub_txt, 11, C_MUTED, true)
+			lt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tv.add_child(lt)
+			tv.add_child(ls)
+			h.add_child(tv)
+			var anc: Vector2i = sec["anchor"]
+			scard.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					AudioManager.play_sfx("click")
+					world_node.focus_tile(anc)
+			)
+			_quest_list.add_child(scard)
+		_quest_list.add_child(_sep())
+		_quest_list.add_child(_make_label("Налог: Д%d (%d зол.) · Оплачено: %d" % [GameState.next_tax_day, GameState.get_current_tax_amount(), GameState.taxes_paid], 12, C_GOLD, true))
+		_quest_list.add_child(_make_label("Металл: %d · Изб: +%d · Араб. скакун: %s" % [GameState.metal, GameState.extra_houses, "Есть!" if GameState.arabian_horse_found else "Нет"], 11, C_MUTED, true))
+		return
+
 	var done_cnt := 0
 	var total_cnt := 0
 	for qid in StoryData.QUEST_ORDER:

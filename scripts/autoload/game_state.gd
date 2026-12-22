@@ -1590,6 +1590,9 @@ func _take_task_id() -> int:
 	return id
 
 func _check_quests() -> void:
+	if sandbox_mode:
+		_update_quest_texts()
+		return
 	if field_organized: quests["organize_field"]["done"] = true
 	if hunter_sobered: quests["sober_hunter"]["done"] = true
 	if blacksmith_found: quests["find_blacksmith"]["done"] = true
