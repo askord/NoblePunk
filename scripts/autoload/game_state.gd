@@ -273,6 +273,7 @@ func start_sandbox_game(crop_id: String = "apples") -> void:
 	reset_new_game(false)
 	sandbox_mode = true
 	intro_shown = true
+	_enable_sandbox_sector_tiles()
 	wood = 250
 	stone = 60
 	gold = 900
@@ -309,10 +310,19 @@ func start_sandbox_game(crop_id: String = "apples") -> void:
 func enter_sandbox_from_chapter1() -> void:
 	chapter_finished = false
 	sandbox_mode = true
+	_enable_sandbox_sector_tiles()
 	next_tax_day = day + 7
 	speed = 1
 	add_log("Вы перешли в свободную песочницу! Теперь можно выкупать новые сектора вокруг поместья. Следующий налог на Д%d." % next_tax_day, "story")
 	state_changed.emit()
+
+func _enable_sandbox_sector_tiles() -> void:
+	for sid in StoryData.SANDBOX_SECTORS.keys():
+		var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+		for sc in sec["tiles"]:
+			var c: Vector2i = sc
+			if tiles.has(c):
+				tiles[c]["interactive"] = true
 
 func _build_map() -> void:
 	tiles.clear()
@@ -364,7 +374,7 @@ func _build_map() -> void:
 		var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
 		for sc in sec["tiles"]:
 			var coord: Vector2i = sc
-			_set_tile(coord.x, coord.y, "locked_sector", sec["name"], true, sec["biome_desc"])
+			_set_tile(coord.x, coord.y, "locked_sector", sec["name"], false, sec["biome_desc"])
 			tiles[coord]["sector_id"] = sid
 	for c in [Vector2i(-3, -3), Vector2i(0, -3)]:
 		if not tiles.has(c):
@@ -822,6 +832,8 @@ func get_current_tax_amount() -> int:
 	return 250 + get_unlocked_sector_count() * 100
 
 func is_sector_req_met(sector_id: String) -> bool:
+	if not sandbox_mode:
+		return false
 	var pr_respect := int(relations["peasants"]["respect"])
 	match sector_id:
 		"east_valley":
@@ -839,6 +851,9 @@ func is_sector_req_met(sector_id: String) -> bool:
 	return false
 
 func buy_sector(sector_id: String) -> bool:
+	if not sandbox_mode:
+		add_log("В сюжетных главах расширение территории недоступно — оно открыто только в режиме «Песочница».", "bad")
+		return false
 	if is_sector_unlocked(sector_id) or not StoryData.SANDBOX_SECTORS.has(sector_id):
 		return false
 	if not is_sector_req_met(sector_id):
@@ -1725,6 +1740,8 @@ func load_game() -> bool:
 	if d.has("unlocked_sectors"): unlocked_sectors = d["unlocked_sectors"]
 	if d.has("quests"): quests = d["quests"]
 	if d.has("tiles"): _deserialize_tiles(d["tiles"])
+	if sandbox_mode:
+		_enable_sandbox_sector_tiles()
 	hour = fposmod(float(hour), 24.0)
 	paused_by_ui = false
 	speed = 1

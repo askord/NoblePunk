@@ -966,17 +966,20 @@ func _refresh_inspector() -> void:
 				_inspector_body.add_child(_make_icon_action_btn("workers", "Крестьянин (2 дн., риск)", func(): GameState.start_explore_old_manor(false), C_BRASS_SOFT, 46, 13))
 
 		"locked_sector":
-			var sid := str(t.get("sector_id", ""))
-			if StoryData.SANDBOX_SECTORS.has(sid):
-				var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
-				var req_ok: bool = GameState.is_sector_req_met(sid)
-				var gold_ok: bool = GameState.gold >= int(sec["cost_gold"])
-				_inspector_body.add_child(_make_label("Закрытое владение", 13, C_MUTED))
-				_inspector_body.add_child(_make_label("Условие: %s %s" % ["✓" if req_ok else "✗", sec["req_text"]], 13, C_GREEN if req_ok else C_RED, true))
-				_inspector_body.add_child(_make_label("Цена выкупа: %d зол. (у вас %d)" % [int(sec["cost_gold"]), GameState.gold], 13, C_GOLD if gold_ok else C_RED, true))
-				var buy_b := _make_icon_action_btn("gold", "Выкупить владение (%d зол.)" % int(sec["cost_gold"]), func(): GameState.buy_sector(sid), C_GREEN if (req_ok and gold_ok) else C_BRASS_SOFT, 50, 13)
-				buy_b.disabled = not (req_ok and gold_ok)
-				_inspector_body.add_child(buy_b)
+			if not GameState.sandbox_mode:
+				_inspector_body.add_child(_make_label("Эти земли недоступны в сюжетной главе. Расширение территории доступно только в режиме «Песочница».", 13, C_MUTED, true))
+			else:
+				var sid := str(t.get("sector_id", ""))
+				if StoryData.SANDBOX_SECTORS.has(sid):
+					var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+					var req_ok: bool = GameState.is_sector_req_met(sid)
+					var gold_ok: bool = GameState.gold >= int(sec["cost_gold"])
+					_inspector_body.add_child(_make_label("Закрытое владение", 13, C_MUTED))
+					_inspector_body.add_child(_make_label("Условие: %s %s" % ["✓" if req_ok else "✗", sec["req_text"]], 13, C_GREEN if req_ok else C_RED, true))
+					_inspector_body.add_child(_make_label("Цена выкупа: %d зол. (у вас %d)" % [int(sec["cost_gold"]), GameState.gold], 13, C_GOLD if gold_ok else C_RED, true))
+					var buy_b := _make_icon_action_btn("gold", "Выкупить владение (%d зол.)" % int(sec["cost_gold"]), func(): GameState.buy_sector(sid), C_GREEN if (req_ok and gold_ok) else C_BRASS_SOFT, 50, 13)
+					buy_b.disabled = not (req_ok and gold_ok)
+					_inspector_body.add_child(buy_b)
 
 		"ridge":
 			if t["busy"]:

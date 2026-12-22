@@ -507,9 +507,14 @@ func _draw_tile_base(coord: Vector2i, t: Dictionary) -> void:
 			edge_col = Color(0.25, 0.25, 0.22, 0.18)
 			height = 10.0
 		"locked_sector":
-			top_col = Color(0.20, 0.22, 0.21)
-			edge_col = Color(0.68, 0.56, 0.30, 0.42)
-			height = 12.0
+			if GameState.sandbox_mode:
+				top_col = Color(0.20, 0.22, 0.21)
+				edge_col = Color(0.68, 0.56, 0.30, 0.42)
+				height = 12.0
+			else:
+				top_col = Color(0.20, 0.21, 0.19)
+				edge_col = Color(0.25, 0.25, 0.22, 0.18)
+				height = 10.0
 		"ridge":
 			top_col = Color(0.36, 0.38, 0.40)
 			edge_col = Color(0.58, 0.62, 0.66, 0.45)
@@ -543,7 +548,7 @@ func _draw_tile_base(coord: Vector2i, t: Dictionary) -> void:
 	if coord == GameState.selected_coord:
 		draw_colored_polygon(d, Color(0.98, 0.80, 0.32, 0.16))
 		draw_polyline(PackedVector2Array([d[0], d[1], d[2], d[3], d[0]]), Color(0.98, 0.82, 0.36, 0.98), 4.0, true)
-	elif kind == "locked_sector" and sel_sid != "" and sel_sid == my_sid:
+	elif GameState.sandbox_mode and kind == "locked_sector" and sel_sid != "" and sel_sid == my_sid:
 		draw_colored_polygon(d, Color(0.96, 0.78, 0.34, 0.12))
 		draw_polyline(PackedVector2Array([d[0], d[1], d[2], d[3], d[0]]), Color(0.88, 0.72, 0.34, 0.65), 2.4, true)
 
@@ -551,7 +556,7 @@ func _draw_tile_base(coord: Vector2i, t: Dictionary) -> void:
 	if kind == "meadow_locked" or kind == "locked_wild" or kind == "field_wild":
 		draw_colored_polygon(d, Color(0.10, 0.11, 0.12, 0.26 if kind == "field_wild" else 0.42))
 	elif kind == "locked_sector":
-		draw_colored_polygon(d, Color(0.09, 0.12, 0.13, 0.36))
+		draw_colored_polygon(d, Color(0.09, 0.12, 0.13, 0.36 if GameState.sandbox_mode else 0.42))
 
 func _catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
 	var t2 := t * t
@@ -1053,27 +1058,28 @@ func _draw_labels_and_selection() -> void:
 			draw_circle(bc + Vector2(0, -3.5), 3.0, Color(0.16, 0.11, 0.07))
 			draw_arc(bc + Vector2(0, 5.5), 5.0, PI * 1.1, TAU * 0.9, 12, Color(0.16, 0.11, 0.07), 2.2)
 
-	# Пилюли выкупа закрытых секторов (видны сразу — можно кликать и покупать!)
-	for sid in StoryData.SANDBOX_SECTORS.keys():
-		if GameState.is_sector_unlocked(sid):
-			continue
-		var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
-		var anc: Vector2i = sec["anchor"]
-		var sp := _iso_to_world(Vector2(anc.x, anc.y)) + Vector2(0, -14.0)
-		var can_buy: bool = GameState.is_sector_req_met(sid) and GameState.gold >= int(sec["cost_gold"])
-		var req_ok: bool = GameState.is_sector_req_met(sid)
-		var lbl := "%s · %d з." % [sec["name"], int(sec["cost_gold"])]
-		var fsz := 13
-		var sz := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_CENTER, -1, fsz)
-		var box := Rect2(sp - Vector2(sz.x * 0.5 + 12.0, 14.0), Vector2(sz.x + 24.0, 28.0))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.10, 0.085, 0.068, 0.88)
-		sb.border_color = Color(0.46, 0.84, 0.54, 0.96) if can_buy else (Color(0.86, 0.68, 0.32, 0.88) if req_ok else Color(0.46, 0.44, 0.42, 0.72))
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(14)
-		draw_style_box(sb, box)
-		var tcol := Color(0.62, 0.94, 0.68) if can_buy else (Color(0.96, 0.88, 0.70) if req_ok else Color(0.72, 0.70, 0.68))
-		draw_string(font, Vector2(box.position.x + 12.0, sp.y + 5.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, tcol)
+	# Пилюли выкупа закрытых секторов — ТОЛЬКО в режиме Песочницы!
+	if GameState.sandbox_mode:
+		for sid in StoryData.SANDBOX_SECTORS.keys():
+			if GameState.is_sector_unlocked(sid):
+				continue
+			var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+			var anc: Vector2i = sec["anchor"]
+			var sp := _iso_to_world(Vector2(anc.x, anc.y)) + Vector2(0, -14.0)
+			var can_buy: bool = GameState.is_sector_req_met(sid) and GameState.gold >= int(sec["cost_gold"])
+			var req_ok: bool = GameState.is_sector_req_met(sid)
+			var lbl := "%s · %d з." % [sec["name"], int(sec["cost_gold"])]
+			var fsz := 13
+			var sz := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_CENTER, -1, fsz)
+			var box := Rect2(sp - Vector2(sz.x * 0.5 + 12.0, 14.0), Vector2(sz.x + 24.0, 28.0))
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.10, 0.085, 0.068, 0.88)
+			sb.border_color = Color(0.46, 0.84, 0.54, 0.96) if can_buy else (Color(0.86, 0.68, 0.32, 0.88) if req_ok else Color(0.46, 0.44, 0.42, 0.72))
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(14)
+			draw_style_box(sb, box)
+			var tcol := Color(0.62, 0.94, 0.68) if can_buy else (Color(0.96, 0.88, 0.70) if req_ok else Color(0.72, 0.70, 0.68))
+			draw_string(font, Vector2(box.position.x + 12.0, sp.y + 5.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, tcol)
 
 	# Дополнительные маркеры событий (огонёк в руинах, лекарство)
 	if GameState.night_light_seen and not GameState.old_manor_explored:
