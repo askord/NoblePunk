@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    { "id": "n_butler", "type": "text", "text": "**Дворецкий (Поместье)**\nПодсказки:\n- характер охотника\n- грязная вода\n- ценности и оружие", "x": -360, "y": -200, "width": 260, "height": 150, "color": "3" },
+    { "id": "n_river", "type": "text", "text": "**Река / Пойма**\nЛичная разведка ГГ (1 дн.)\n→ Грязная вода + ценности", "x": -40, "y": -200, "width": 260, "height": 140, "color": "5" },
+    { "id": "n_hunter", "type": "text", "text": "**Охотник**\nБез дворецкого: только выселение.\nС дворецким: перепить («граф Бухчанский») или магия (грязная вода).", "x": -200, "y": 40, "width": 300, "height": 150, "color": "4" },
+    { "id": "n_ruins", "type": "text", "text": "**Старое поместье (-2,3)**\nНочной огонёк (~21:00)\n→ Кузнец + старое оружие\n(Охотник: +бесплатное лекарство)", "x": 180, "y": 40, "width": 280, "height": 150, "color": "2" },
+    { "id": "n_smith", "type": "text", "text": "**Кузнец (Деревня)**\nПерековка старого оружия (180 зол., без металла)\nКовка нового — металл (Гл. II+)", "x": 540, "y": 40, "width": 280, "height": 140, "color": "1" },
+    { "id": "n_field", "type": "text", "text": "**Поле (2,-1)**\nВыбор культуры → +Уважение\n→ Приезжает торговый агент", "x": -200, "y": 280, "width": 280, "height": 130, "color": "4" },
+    { "id": "n_trader", "type": "text", "text": "**Торговый агент**\nОкольная (0.5 дн.)\nПодхребтовое (1.5 дн., +50%)\nОсобые заказы (+50%, 1 дн.)\nОружие 900 · Алкоголь 200", "x": 180, "y": 280, "width": 300, "height": 150, "color": "3" },
+    { "id": "n_groom", "type": "text", "text": "**Конюх + Гнедая**\nЛекарство из руин (3 дн.) или у торговца (1.5 дн., 1000 зол.)\nБез конюшни лошадь сбежит!", "x": 560, "y": 280, "width": 280, "height": 150, "color": "6" }
+  ],
+  "edges": [
+    { "id": "e1", "fromNode": "n_butler", "fromSide": "bottom", "toNode": "n_hunter", "toSide": "top", "label": "открывает варианты" },
+    { "id": "e2", "fromNode": "n_butler", "fromSide": "right", "toNode": "n_river", "toSide": "left", "label": "подсказка" },
+    { "id": "e3", "fromNode": "n_river", "fromSide": "bottom", "toNode": "n_hunter", "toSide": "top", "label": "грязная вода" },
+    { "id": "e4", "fromNode": "n_hunter", "fromSide": "right", "toNode": "n_ruins", "toSide": "left", "label": "намёк о кузнеце" },
+    { "id": "e5", "fromNode": "n_ruins", "fromSide": "right", "toNode": "n_smith", "toSide": "left", "label": "спасение" },
+    { "id": "e6", "fromNode": "n_ruins", "fromSide": "bottom", "toNode": "n_groom", "toSide": "top", "label": "лекарство (охотник)" },
+    { "id": "e7", "fromNode": "n_field", "fromSide": "right", "toNode": "n_trader", "toSide": "left", "label": "открывает торг" },
+    { "id": "e8", "fromNode": "n_trader", "fromSide": "right", "toNode": "n_groom", "toSide": "left", "label": "лекарство 1000 зол." }
+  ]
+}

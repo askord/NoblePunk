@@ -1,0 +1,19 @@
+# Godot 4+ cache and generated files
+.godot/
+*.translation
+*.tmp
+
+# Exported Android / desktop builds
+build/
+*.apk
+*.aab
+*.idsig
+
+# Local Obsidian workspace UI state (keep vault config!)
+docs/.obsidian/workspace.json
+docs/.obsidian/workspace-mobile.json
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

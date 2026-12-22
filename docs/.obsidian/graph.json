@@ -1,0 +1,14 @@
+{
+  "collapse-filter": true,
+  "showTags": true,
+  "showAttachments": false,
+  "hideUnresolved": false,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    { "query": "tag:#chapter1", "color": { "a": 1, "rgb": 16171876 } },
+    { "query": "tag:#lore", "color": { "a": 1, "rgb": 7842644 } },
+    { "query": "tag:#economy", "color": { "a": 1, "rgb": 14459449 } },
+    { "query": "tag:#map", "color": { "a": 1, "rgb": 6470248 } }
+  ]
+}
