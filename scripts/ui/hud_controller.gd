@@ -75,8 +75,8 @@ func _ready() -> void:
 	_build_inspector_panel()
 	_build_camera_bar()
 	_build_bottom_area()
-	_build_modal_layer()
 	_build_main_menu()
+	_build_modal_layer()
 
 	GameState.state_changed.connect(_refresh_all)
 	GameState.selection_changed.connect(func(_c):
@@ -1081,8 +1081,8 @@ func _rebuild_all_ui() -> void:
 	_build_inspector_panel()
 	_build_camera_bar()
 	_build_bottom_area()
-	_build_modal_layer()
 	_build_main_menu()
+	_build_modal_layer()
 	_main_menu.visible = GameState.in_main_menu
 	_set_hud_visible(not GameState.in_main_menu)
 	_refresh_all()
@@ -1535,8 +1535,9 @@ func _on_chapter_completed(_cid: int) -> void:
 	_show_modal(v)
 
 func _open_sandbox_picker() -> void:
+	_main_menu.visible = false
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(_sc(720), 0)
+	v.custom_minimum_size = Vector2(_sc(760), 0)
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(_make_label("Песочница — Выбор стартовой культуры", 19, C_GOLD))
 	v.add_child(_make_label("Поместье уже частично восстановлено (конюшня, кузнец, торговый агент). Выкупайте 6 соседних секторов, добывайте металл, ищите редкого скакуна и платите налог раз в 7 дней!", 13, C_MUTED, true))
@@ -1554,8 +1555,12 @@ func _open_sandbox_picker() -> void:
 			_main_menu.visible = false
 			_set_hud_visible(true)
 			GameState.start_sandbox_game(chosen)
-		, cdef["color"], 50, 12)
+		, cdef["color"], 52, 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(b)
-	v.add_child(_make_button("Назад", _close_modal, C_BRASS_SOFT, 36, 13))
+	v.add_child(_make_button("Назад", func():
+		_close_modal()
+		if GameState.in_main_menu:
+			_main_menu.visible = true
+	, C_BRASS_SOFT, 38, 13))
 	_show_modal(v)
