@@ -18,6 +18,7 @@ const SAVE_PATH := "user://noblepunk_save.json"
 var in_main_menu: bool = true
 var game_over: bool = false
 var chapter_finished: bool = false
+var sandbox_mode: bool = false
 var chapter_id: int = 1
 var has_save_file: bool = false
 
@@ -38,12 +39,21 @@ var fur_muskrat: int = 1
 var crop_stock: int = 0
 var selected_crop: String = ""
 
-# --- Новые предметы (ПРАВКИ 1) ---
-var old_weapons: int = 0       # Старое/сломанное оружие (перековывает кузнец без металла!)
-var valuables_count: int = 0   # Украшения и ценности (кнопка «Продать ценности»)
-var valuables_gold: int = 0    # Оценочная стоимость ценностей
-var alcohol_stock: int = 0     # Алкоголь (200 зол. у торговца — поднимает уважение!)
-var has_dirty_water: bool = false # Сюжетный предмет для обмана охотника «магией»
+# --- Новые предметы (ПРАВКИ 1 + Песочница) ---
+var old_weapons: int = 0
+var metal: int = 0             # Металл из «Каменного кряжа» → ковка нового оружия!
+var valuables_count: int = 0
+var valuables_gold: int = 0
+var alcohol_stock: int = 0
+var has_dirty_water: bool = false
+
+# --- Песочница: сектора, налоги, развитие ---
+var unlocked_sectors := {}     # sector_id -> bool
+var workshop_built: bool = false
+var extra_houses: int = 0
+var arabian_horse_found: bool = false
+var taxes_paid: int = 0
+var next_tax_day: int = 7
 
 # --- Снаряжение / особые предметы ---
 var weapons_count: int = 0
@@ -136,6 +146,7 @@ func reset_new_game(stay_in_menu: bool = false) -> void:
 	in_main_menu = stay_in_menu
 	game_over = false
 	chapter_finished = false
+	sandbox_mode = false
 	chapter_id = 1
 	day = 1
 	hour = 8.0
@@ -152,10 +163,20 @@ func reset_new_game(stay_in_menu: bool = false) -> void:
 	selected_crop = ""
 
 	old_weapons = 0
+	metal = 0
 	valuables_count = 0
 	valuables_gold = 0
 	alcohol_stock = 0
 	has_dirty_water = false
+
+	unlocked_sectors = {}
+	for sid in StoryData.SANDBOX_SECTORS.keys():
+		unlocked_sectors[sid] = false
+	workshop_built = false
+	extra_houses = 0
+	arabian_horse_found = false
+	taxes_paid = 0
+	next_tax_day = 7
 
 	weapons_count = 0
 	has_medicine = false
@@ -192,6 +213,7 @@ func reset_new_game(stay_in_menu: bool = false) -> void:
 	route_conditions = {
 		"okolnaya": {"mult": 1.0, "note": "Обычный спрос"},
 		"podkhrebtovoe": {"mult": 1.5, "note": "Выгода +50%"},
+		"county_town": {"mult": 1.85, "note": "Крупный торг +85%"},
 	}
 	next_route_refresh_day = 4
 	special_order = {"active": false, "route_id": "okolnaya", "item_id": "wood", "time_left": 0.0}
@@ -247,6 +269,51 @@ func start_new_game() -> void:
 		dialogue_requested.emit({"type": "intro"})
 	state_changed.emit()
 
+func start_sandbox_game(crop_id: String = "apples") -> void:
+	reset_new_game(false)
+	sandbox_mode = true
+	intro_shown = true
+	wood = 250
+	stone = 60
+	gold = 900
+	food = 42.0
+	weapons_count = 1
+	old_weapons = 1
+	valuables_count = 1
+	valuables_gold = 220
+
+	stable_built = true
+	blacksmith_found = true
+	hunter_sobered = true
+	hunter_method = "drink"
+	hunter_calls_count = true
+	old_manor_explored = true
+	groom_healed = true
+	horse_found = true
+	night_light_seen = true
+	butler_hint_hunter = true
+	butler_hint_water = true
+	butler_hint_valuables = true
+	next_tax_day = 7
+
+	for qid in StoryData.QUEST_ORDER:
+		quests[qid]["unlocked"] = true
+		quests[qid]["done"] = true
+	organize_field_with_crop(crop_id)
+	relations["peasants"] = {"respect": 24, "fear": 10, "discontent": 22}
+	add_log("Режим «Песочница» начат! Выкупайте соседние сектора за золото, чтобы добыть металл, найти редкого скакуна и развить имение. Первый налог на Д7.", "story")
+	speed = 1
+	paused_by_ui = false
+	state_changed.emit()
+
+func enter_sandbox_from_chapter1() -> void:
+	chapter_finished = false
+	sandbox_mode = true
+	next_tax_day = day + 7
+	speed = 1
+	add_log("Вы перешли в свободную песочницу! Теперь можно выкупать новые сектора вокруг поместья. Следующий налог на Д%d." % next_tax_day, "story")
+	state_changed.emit()
+
 func _build_map() -> void:
 	tiles.clear()
 	# --- ЦЕНТР ---
@@ -290,16 +357,18 @@ func _build_map() -> void:
 	_set_tile(1, -2, "river_field", "Северо-восточное поле (река)", true, "Поле с речной протокой на северо-востоке. Отличное место для разведки.")
 	_set_tile(2, -2, "river_field", "Заливной луг (река)", true, "Берег реки на северо-восточной границе владений.")
 
-	# Красивая рамка недоступных земель (туман по краям)
-	var edge_meadows := [Vector2i(1, 2), Vector2i(0, 3)]
-	for c in edge_meadows:
+	# Красивая рамка: сектора расширения (видны в тумане, кликабельны для выкупа!)
+	for c in [Vector2i(1, 2), Vector2i(0, 3)]:
 		_set_tile(c.x, c.y, "meadow", "Околица", false, "Тихий луг на границе владений.")
-	for c in [
-		Vector2i(2, 2), Vector2i(-3, 1), Vector2i(-3, 2), Vector2i(-3, 3),
-		Vector2i(-1, 4), Vector2i(-2, 4), Vector2i(-1, -2), Vector2i(-3, -2),
-		Vector2i(3, -2), Vector2i(2, -3), Vector2i(1, -3), Vector2i(-1, -3),
-	]:
-		_set_tile(c.x, c.y, "locked_wild", "Дальние владения", false, "Закрыто туманом до следующих глав.")
+	for sid in StoryData.SANDBOX_SECTORS.keys():
+		var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+		for sc in sec["tiles"]:
+			var coord: Vector2i = sc
+			_set_tile(coord.x, coord.y, "locked_sector", sec["name"], true, sec["biome_desc"])
+			tiles[coord]["sector_id"] = sid
+	for c in [Vector2i(-3, -3), Vector2i(0, -3)]:
+		if not tiles.has(c):
+			_set_tile(c.x, c.y, "locked_wild", "Дальние владения", false, "Закрыто туманом.")
 
 func _add_forest_tile(c: Vector2i, title: String, desc: String) -> void:
 	_set_tile(c.x, c.y, "forest", title, true, desc)
@@ -459,6 +528,28 @@ func _advance_time(day_delta: float) -> void:
 func _on_new_day() -> void:
 	add_log("Наступил день %d." % day, "info")
 	AudioManager.play_sfx("day")
+	# Пассивные бонусы выкупленных секторов и мастерской
+	if is_sector_unlocked("ne_river"):
+		food += 4.0
+		fx_event.emit("loot", Vector2i(2, -3), "+4 еды (река)")
+	if workshop_built:
+		gold += 200
+		fx_event.emit("loot", Vector2i(1, 1), "+200 зол. (мастерская)")
+	# Периодические налоги в режиме песочницы
+	if sandbox_mode and day >= next_tax_day:
+		var tax := get_current_tax_amount()
+		if gold >= tax:
+			gold -= tax
+			taxes_paid += 1
+			_change_relation("butler", 5, 0, -2)
+			add_log("Уплачен налог в казну: -%d зол. Следующий налог через 7 дней." % tax, "info")
+		else:
+			gold = 0
+			_change_relation("peasants", -6, 4, 12)
+			_change_relation("butler", -6, 0, 10)
+			add_log("Не хватило денег на налог (%d зол.)! Репутация и доверие упали." % tax, "bad")
+			AudioManager.play_sfx("alert")
+		next_tax_day = day + 7
 	# Условия торговли меняются раз в 3 дня!
 	if day >= next_route_refresh_day:
 		_refresh_route_conditions()
@@ -478,15 +569,23 @@ func _refresh_route_conditions() -> void:
 		{"mult": 1.50, "note": "Высокий спрос (+50%)"},
 		{"mult": 1.70, "note": "Дефицит товара (+70%)"},
 	]
+	var ct_choices := [
+		{"mult": 1.70, "note": "Ровный рынок (+70%)"},
+		{"mult": 1.85, "note": "Крупный торг (+85%)"},
+		{"mult": 2.10, "note": "Ярмарка (+110%)"},
+	]
 	route_conditions["okolnaya"] = ok_choices[_rng.randi_range(0, ok_choices.size() - 1)]
 	route_conditions["podkhrebtovoe"] = pod_choices[_rng.randi_range(0, pod_choices.size() - 1)]
-	add_log("Обновились торговые условия в деревне Окольной и селе Подхребтовом!", "story")
+	route_conditions["county_town"] = ct_choices[_rng.randi_range(0, ct_choices.size() - 1)]
+	add_log("Обновились торговые условия на маршрутах!", "story")
 
 func _spawn_special_order() -> void:
 	var items := ["wood", "stone", "fur_squirrel", "fur_muskrat", "valuables"]
 	if selected_crop != "":
 		items.append("crop")
 	var routes := ["okolnaya", "podkhrebtovoe"]
+	if is_sector_unlocked("se_road"):
+		routes.append("county_town")
 	var rid: String = routes[_rng.randi_range(0, routes.size() - 1)]
 	var iid: String = items[_rng.randi_range(0, items.size() - 1)]
 	special_order = {
@@ -520,7 +619,8 @@ func _harvest_field() -> void:
 	var cdef: Dictionary = StoryData.CROPS[selected_crop]
 	var yield_amt: int = cdef["daily_yield"]
 	var bonus := 1 if get_dominant_status("peasants") == "respect" else 0
-	var total := yield_amt + bonus
+	var valley_bonus := 3 if is_sector_unlocked("east_valley") else 0
+	var total := yield_amt + bonus + valley_bonus
 	crop_stock += total
 	food += float(total) * 0.45
 	fx_event.emit("loot", Vector2i(2, -1), "+%d %s" % [total, cdef["name"].to_lower()])
@@ -700,6 +800,175 @@ func use_alcohol_for_peasants() -> bool:
 	add_log("Вы угостили крестьян бочонком вина — уважение к вам выросло (+16)!", "good")
 	AudioManager.play_sfx("chime")
 	fx_event.emit("good", Vector2i(1, 1), "+Уважение!")
+	state_changed.emit()
+	return true
+
+# --- Сектора песочницы: выкуп территорий за условия + золото ---
+func get_sector_for_tile(coord: Vector2i) -> String:
+	var t: Dictionary = tiles.get(coord, {})
+	return str(t.get("sector_id", ""))
+
+func is_sector_unlocked(sector_id: String) -> bool:
+	return bool(unlocked_sectors.get(sector_id, false))
+
+func get_unlocked_sector_count() -> int:
+	var cnt := 0
+	for sid in unlocked_sectors.keys():
+		if unlocked_sectors[sid]:
+			cnt += 1
+	return cnt
+
+func get_current_tax_amount() -> int:
+	return 250 + get_unlocked_sector_count() * 100
+
+func is_sector_req_met(sector_id: String) -> bool:
+	var pr_respect := int(relations["peasants"]["respect"])
+	match sector_id:
+		"east_valley":
+			return field_organized and pr_respect >= 20
+		"nw_grove":
+			return weapons_count >= 1
+		"north_ridge":
+			return stable_built
+		"ne_river":
+			return day >= 6 or taxes_paid >= 1
+		"se_road":
+			return trader_arrived
+		"sw_wilds":
+			return weapons_count >= 2 and pr_respect >= 35
+	return false
+
+func buy_sector(sector_id: String) -> bool:
+	if is_sector_unlocked(sector_id) or not StoryData.SANDBOX_SECTORS.has(sector_id):
+		return false
+	if not is_sector_req_met(sector_id):
+		add_log("Сначала выполните условие для выкупа сектора!", "bad")
+		return false
+	var sec: Dictionary = StoryData.SANDBOX_SECTORS[sector_id]
+	var cost: int = sec["cost_gold"]
+	if gold < cost:
+		add_log("Недостаточно золота для выкупа (нужно %d зол.)." % cost, "bad")
+		return false
+	gold -= cost
+	unlocked_sectors[sector_id] = true
+
+	# Превращаем клетки выкупленного сектора в реальные играбельные биомы!
+	for sc in sec["tiles"]:
+		var c: Vector2i = sc
+		var t: Dictionary = tiles[c]
+		match sector_id:
+			"east_valley":
+				t["kind"] = "field_wild_north"
+				t["title"] = "Долинное поле"
+				t["desc"] = "Плодородное поле Богатой долины (+3 к ежедневному урожаю!). Можно разведать."
+			"nw_grove":
+				t["kind"] = "forest"
+				t["title"] = "Старая роща"
+				t["desc"] = "Богатый лес: 3 вырубки (+150 дер.), ценности и старое оружие."
+				t["chops_left"] = 3
+				t["stumps"] = false
+				t["cleared"] = false
+			"north_ridge":
+				t["kind"] = "ridge"
+				t["title"] = "Каменный кряж"
+				t["desc"] = "Скалы с камнем и железной рудой! Добыча даёт +80 камня и +2 металла."
+			"ne_river":
+				t["kind"] = "river_field"
+				t["title"] = "Верховье реки"
+				t["desc"] = "Пассивная рыбалка (+4 еды/день). Можно разведать в поисках кладов."
+			"se_road":
+				t["kind"] = "meadow"
+				t["title"] = "Большой тракт"
+				t["desc"] = "Открыт торговый маршрут «Уездный город» (+85% к ценам)!"
+			"sw_wilds":
+				t["kind"] = "wilds"
+				t["title"] = "Волчье урочище"
+				t["desc"] = "Дикие земли разбойников! Разведка найдёт «Арабского скакуна» и богатый клад."
+
+	_change_relation("peasants", 8, 0, -5)
+	add_log("Вы выкупили владение «%s» за %d зол.! %s" % [sec["name"], cost, sec["biome_desc"]], "good")
+	AudioManager.play_sfx("victory")
+	fx_event.emit("good", sec["anchor"], "Сектор выкуплен!")
+	state_changed.emit()
+	return true
+
+func start_mine_metal(coord: Vector2i) -> bool:
+	var t: Dictionary = tiles.get(coord, {})
+	if t.is_empty() or t["kind"] != "ridge" or t["busy"]:
+		return false
+	if get_free_peasants() < 2:
+		add_log("Для добычи металла нужно 2 свободных крестьянина!", "bad")
+		return false
+	peasants_assigned += 2
+	t["busy"] = true
+	active_tasks.append({
+		"id": _take_task_id(),
+		"kind": "mine_metal",
+		"coord": coord,
+		"workers": 2,
+		"duration": 2.0,
+		"progress": 0.0,
+		"uses_hunter": false,
+		"label": "Добыча камня и металла",
+	})
+	AudioManager.play_sfx("chop")
+	add_log("Двое крестьян отправились в Каменный кряж за камнем и металлом (2 дня).", "info")
+	state_changed.emit()
+	return true
+
+func forge_new_weapon() -> bool:
+	if not blacksmith_found:
+		add_log("Кузнец ещё не вернулся!", "bad")
+		return false
+	var need_m: int = StoryData.PRICES["forge_new_metal"]
+	var need_g: int = StoryData.PRICES["forge_new_gold"]
+	if metal < need_m or gold < need_g:
+		add_log("Для ковки нового оружия нужно %d металла и %d зол. (Выкупите «Каменный кряж»!)" % [need_m, need_g], "bad")
+		return false
+	metal -= need_m
+	gold -= need_g
+	weapons_count += 1
+	_change_relation("blacksmith", 10, 0, -5)
+	add_log("Кузнец выковал новое оружие из добытого металла (+1 рабочее оружие)!", "good")
+	AudioManager.play_sfx("hammer")
+	fx_event.emit("good", Vector2i(1, 1), "+1 оружие!")
+	state_changed.emit()
+	return true
+
+func build_house() -> bool:
+	var nw: int = StoryData.PRICES["house_wood"]
+	var ns: int = StoryData.PRICES["house_stone"]
+	if wood < nw or stone < ns:
+		add_log("Для новой избы нужно %d дер. и %d камня." % [nw, ns], "bad")
+		return false
+	wood -= nw
+	stone -= ns
+	extra_houses += 1
+	peasants_total += 1
+	_change_relation("peasants", 8, 0, -5)
+	add_log("Построена новая изба! В деревню переехала новая семья (+1 рабочий).", "good")
+	AudioManager.play_sfx("build")
+	fx_event.emit("good", Vector2i(1, 1), "+1 житель!")
+	state_changed.emit()
+	return true
+
+func build_workshop() -> bool:
+	if workshop_built or not is_sector_unlocked("east_valley") or selected_crop == "":
+		return false
+	var nw: int = StoryData.PRICES["workshop_wood"]
+	var ns: int = StoryData.PRICES["workshop_stone"]
+	var ng: int = StoryData.PRICES["workshop_gold"]
+	if wood < nw or stone < ns or gold < ng:
+		add_log("Для мастерской нужно %d дер., %d камня и %d зол." % [nw, ns, ng], "bad")
+		return false
+	wood -= nw
+	stone -= ns
+	gold -= ng
+	workshop_built = true
+	_change_relation("peasants", 14, 0, -10)
+	add_log("Построена мастерская: %s!" % StoryData.CROP_WORKSHOPS[selected_crop], "good")
+	AudioManager.play_sfx("victory")
+	fx_event.emit("good", Vector2i(1, 1), "+200 зол./дн.!")
 	state_changed.emit()
 	return true
 
@@ -1208,6 +1477,16 @@ func _complete_task(task: Dictionary) -> void:
 
 		"explore_biome":
 			t["explored"] = true
+			if t["kind"] == "wilds" and not arabian_horse_found:
+				arabian_horse_found = true
+				valuables_count += 1
+				valuables_gold += 450
+				fx_event.emit("good", coord, "Арабский скакун!")
+				add_log("В Волчьем урочище найден редкий «Арабский скакун» и разбойничий клад на 450 зол.!", "good")
+				AudioManager.play_sfx("victory")
+				_update_quest_texts()
+				state_changed.emit()
+				return
 			var roll := _rng.randf()
 			if not stone_deposit_discovered and t["kind"] == "forest" and roll < 0.45:
 				stone_deposit_discovered = true
@@ -1258,6 +1537,13 @@ func _complete_task(task: Dictionary) -> void:
 			fx_event.emit("loot", coord, "+120 камня")
 			add_log("Добыча камня завершена: +120 камня доставлено в поместье!", "good")
 			AudioManager.play_sfx("build")
+
+		"mine_metal":
+			stone += 80
+			metal += 2
+			fx_event.emit("loot", coord, "+80 кам. / +2 мет.")
+			add_log("Из Каменного кряжа доставлено 80 камня и 2 металла! Кузнец может ковать новое оружие.", "good")
+			AudioManager.play_sfx("hammer")
 
 	_update_quest_texts()
 	state_changed.emit()
@@ -1370,8 +1656,11 @@ func save_game() -> bool:
 		"wood": wood, "stone": stone, "gold": gold, "food": food,
 		"fur_squirrel": fur_squirrel, "fur_muskrat": fur_muskrat,
 		"crop_stock": crop_stock, "selected_crop": selected_crop,
-		"old_weapons": old_weapons, "valuables_count": valuables_count, "valuables_gold": valuables_gold,
+		"old_weapons": old_weapons, "metal": metal, "valuables_count": valuables_count, "valuables_gold": valuables_gold,
 		"alcohol_stock": alcohol_stock, "has_dirty_water": has_dirty_water,
+		"sandbox_mode": sandbox_mode, "unlocked_sectors": unlocked_sectors,
+		"workshop_built": workshop_built, "extra_houses": extra_houses,
+		"arabian_horse_found": arabian_horse_found, "taxes_paid": taxes_paid, "next_tax_day": next_tax_day,
 		"butler_hint_hunter": butler_hint_hunter, "butler_hint_water": butler_hint_water,
 		"butler_hint_valuables": butler_hint_valuables,
 		"weapons_count": weapons_count, "has_medicine": has_medicine, "medicine_source": medicine_source,
@@ -1414,8 +1703,10 @@ func load_game() -> bool:
 	reset_new_game(false)
 	for key in [
 		"chapter_id", "day", "hour", "wood", "stone", "gold", "food", "fur_squirrel", "fur_muskrat",
-		"crop_stock", "selected_crop", "old_weapons", "valuables_count", "valuables_gold",
-		"alcohol_stock", "has_dirty_water", "butler_hint_hunter", "butler_hint_water",
+		"crop_stock", "selected_crop", "old_weapons", "metal", "valuables_count", "valuables_gold",
+		"alcohol_stock", "has_dirty_water", "sandbox_mode", "workshop_built", "extra_houses",
+		"arabian_horse_found", "taxes_paid", "next_tax_day",
+		"butler_hint_hunter", "butler_hint_water",
 		"butler_hint_valuables", "weapons_count", "has_medicine", "medicine_source",
 		"stable_built", "study_built", "horse_found", "horse_spotted", "stone_deposit_discovered",
 		"intro_shown", "field_organized", "trader_arrived", "hunter_sobered", "hunter_method",
@@ -1428,6 +1719,7 @@ func load_game() -> bool:
 	if d.has("route_conditions"): route_conditions = d["route_conditions"]
 	if d.has("special_order"): special_order = d["special_order"]
 	if d.has("relations"): relations = d["relations"]
+	if d.has("unlocked_sectors"): unlocked_sectors = d["unlocked_sectors"]
 	if d.has("quests"): quests = d["quests"]
 	if d.has("tiles"): _deserialize_tiles(d["tiles"])
 	hour = fposmod(float(hour), 24.0)
@@ -1447,6 +1739,7 @@ func _serialize_tiles() -> Dictionary:
 			"cleared": t["cleared"], "explored": t["explored"],
 			"has_stone": t["has_stone"], "stone_mined": t["stone_mined"],
 			"has_horse_clue": t["has_horse_clue"],
+			"kind": t["kind"],
 		}
 	return out
 

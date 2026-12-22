@@ -614,11 +614,13 @@ func _build_main_menu() -> void:
 
 	v.add_child(_sep())
 
-	v.add_child(_make_button("Начать игру", func():
+	v.add_child(_make_button("Начать игру (Сюжет — Глава I)", func():
 		_main_menu.visible = false
 		_set_hud_visible(true)
 		GameState.start_new_game()
 	, C_GOLD, 48, 16))
+
+	v.add_child(_make_button("Песочница (расширение владений)", _open_sandbox_picker, C_GREEN, 44, 15))
 
 	if GameState.has_save_file:
 		v.add_child(_make_button("Продолжить сохранение", func():
@@ -732,7 +734,10 @@ func _refresh_quests() -> void:
 		)
 		_quest_list.add_child(qcard)
 
-	_quest_title_lbl.text = "Задачи (%d/%d)" % [done_cnt, total_cnt]
+	_quest_title_lbl.text = "Песочница (%d/6 сект.)" % GameState.get_unlocked_sector_count() if GameState.sandbox_mode else "Задачи (%d/%d)" % [done_cnt, total_cnt]
+	if GameState.sandbox_mode:
+		_quest_list.add_child(_make_label("Следующий налог: Д%d (%d зол.) · Оплачено: %d" % [GameState.next_tax_day, GameState.get_current_tax_amount(), GameState.taxes_paid], 12, C_GOLD, true))
+		_quest_list.add_child(_make_label("Металл: %d · Изб построено: +%d · Араб. скакун: %s" % [GameState.metal, GameState.extra_houses, "Найден!" if GameState.arabian_horse_found else "Нет"], 11, C_MUTED, true))
 
 func _focus_quest(qid: String) -> void:
 	match qid:
@@ -787,7 +792,11 @@ func _refresh_inspector() -> void:
 
 			_inspector_body.add_child(_sep())
 			_inspector_body.add_child(_make_label("Гнедая лошадь: %s" % ("В стойле!" if GameState.horse_found else ("Замечена (1 дн.)" if GameState.horse_spotted else "Не найдена (3 дн.)")), 13, C_GREEN if GameState.horse_found else C_PARCHMENT, true))
-			_inspector_body.add_child(_make_label("Инвентарь: старое ор. %d · ценности %d (%dз) · алкоголь %d" % [GameState.old_weapons, GameState.valuables_count, GameState.valuables_gold, GameState.alcohol_stock], 12, C_MUTED, true))
+			_inspector_body.add_child(_make_label("Инвентарь: старое ор. %d · металл %d · ценности %d (%dз) · алк. %d" % [GameState.old_weapons, GameState.metal, GameState.valuables_count, GameState.valuables_gold, GameState.alcohol_stock], 12, C_MUTED, true))
+			if GameState.arabian_horse_found:
+				_inspector_body.add_child(_make_label("✓ Редкий «Арабский скакун» в стойле!", 12, C_GOLD))
+			if GameState.sandbox_mode:
+				_inspector_body.add_child(_make_label("Налог: %d зол. (на Д%d)" % [GameState.get_current_tax_amount(), GameState.next_tax_day], 12, C_GOLD))
 			if GameState.has_dirty_water:
 				_inspector_body.add_child(_make_label("✓ Есть фляга грязной речной воды", 12, C_GREEN))
 			if GameState.alcohol_stock > 0:
@@ -827,11 +836,20 @@ func _refresh_inspector() -> void:
 				var rf_btn := _make_icon_action_btn("weapon", "Перековать старое (%d зол., без мет.)" % int(StoryData.PRICES["reforge_gold"]), func(): GameState.reforge_old_weapon(), C_GOLD, 46, 12)
 				rf_btn.disabled = GameState.old_weapons < 1
 				_inspector_body.add_child(rf_btn)
-				var forge_new := _make_icon_action_btn("hammer", "Выковать новое (нужен металл)", func(): pass, C_BRASS_SOFT, 42, 12)
-				forge_new.disabled = true
+				var forge_new := _make_icon_action_btn("hammer", "Выковать новое (1 мет., 150 зол.)", func(): GameState.forge_new_weapon(), C_GOLD if GameState.metal >= 1 else C_BRASS_SOFT, 44, 12)
+				forge_new.disabled = GameState.metal < 1
 				_inspector_body.add_child(forge_new)
 			else:
 				_inspector_body.add_child(_make_label("Кузнец пропал две недели назад.", 13, C_RED))
+
+			_inspector_body.add_child(_sep())
+			_inspector_body.add_child(_make_label("4) Развитие деревни:", 14, C_GOLD))
+			_inspector_body.add_child(_make_icon_action_btn("home", "Новая изба (180д/40к → +1 раб.)", func(): GameState.build_house(), C_BRASS, 44, 12))
+			if GameState.is_sector_unlocked("east_valley") and GameState.selected_crop != "":
+				if GameState.workshop_built:
+					_inspector_body.add_child(_make_label("✓ %s" % StoryData.CROP_WORKSHOPS[GameState.selected_crop], 12, C_GREEN, true))
+				else:
+					_inspector_body.add_child(_make_icon_action_btn("gold", "Мастерская (220д/80к/600з → +200з/д)", func(): GameState.build_workshop(), C_GOLD, 44, 12))
 
 			if GameState.alcohol_stock > 0:
 				_inspector_body.add_child(_make_icon_action_btn("gold", "Угостить крестьян (1 алк., +Уваж.)", func(): GameState.use_alcohol_for_peasants(), C_GREEN, 44, 12))
@@ -903,6 +921,39 @@ func _refresh_inspector() -> void:
 				_inspector_body.add_child(gg_om)
 				_inspector_body.add_child(_make_icon_action_btn("scroll", "Охотник (1 дн., лекарство!)", func(): GameState.start_explore_old_manor(true), C_GOLD, 48, 12))
 				_inspector_body.add_child(_make_icon_action_btn("workers", "Крестьянин (2 дн., риск)", func(): GameState.start_explore_old_manor(false), C_BRASS_SOFT, 46, 13))
+
+		"locked_sector":
+			var sid := str(t.get("sector_id", ""))
+			if StoryData.SANDBOX_SECTORS.has(sid):
+				var sec: Dictionary = StoryData.SANDBOX_SECTORS[sid]
+				var req_ok: bool = GameState.is_sector_req_met(sid)
+				var gold_ok: bool = GameState.gold >= int(sec["cost_gold"])
+				_inspector_body.add_child(_make_label("Закрытое владение", 13, C_MUTED))
+				_inspector_body.add_child(_make_label("Условие: %s %s" % ["✓" if req_ok else "✗", sec["req_text"]], 13, C_GREEN if req_ok else C_RED, true))
+				_inspector_body.add_child(_make_label("Цена выкупа: %d зол. (у вас %d)" % [int(sec["cost_gold"]), GameState.gold], 13, C_GOLD if gold_ok else C_RED, true))
+				var buy_b := _make_icon_action_btn("gold", "Выкупить владение (%d зол.)" % int(sec["cost_gold"]), func(): GameState.buy_sector(sid), C_GREEN if (req_ok and gold_ok) else C_BRASS_SOFT, 50, 13)
+				buy_b.disabled = not (req_ok and gold_ok)
+				_inspector_body.add_child(buy_b)
+
+		"ridge":
+			if t["busy"]:
+				_inspector_body.add_child(_make_label("Идёт добыча камня и руды...", 13, C_GOLD))
+			else:
+				_inspector_body.add_child(_make_label("Металл на складе: %d шт." % GameState.metal, 13, C_GOLD))
+				_inspector_body.add_child(_make_icon_action_btn("stone", "Добыть (80 кам., 2 мет., 2 дн., 2 раб.)", func(): GameState.start_mine_metal(coord), C_GOLD, 48, 12))
+
+		"wilds":
+			if GameState.arabian_horse_found:
+				_inspector_body.add_child(_make_label("✓ «Арабский скакун» уже найден!", 13, C_GREEN, true))
+			elif t["busy"]:
+				_inspector_body.add_child(_make_label("Идёт опасная разведка урочища...", 13, C_GOLD))
+			else:
+				_inspector_body.add_child(_make_label("Дикие земли: высокий шанс найти редкую лошадь «Арабский скакун» и разбойничий клад!", 12, C_GOLD, true))
+				var gg_w := _make_icon_action_btn("center_shield", "Разведать лично (ГГ, 1 дн.)", func(): GameState.start_gg_scout(coord), C_GOLD, 46, 12)
+				gg_w.disabled = GameState.gg_away
+				_inspector_body.add_child(gg_w)
+				_inspector_body.add_child(_make_icon_action_btn("scroll", "Охотник (быстро)", func(): GameState.start_explore_biome(coord, true), C_BRASS, 44, 13))
+				_inspector_body.add_child(_make_icon_action_btn("workers", "Крестьянин (2 еды)", func(): GameState.start_explore_biome(coord, false), C_BRASS_SOFT, 44, 13))
 
 		"river", "river_bridge", "river_field":
 			_inspector_body.add_child(_make_label("Мутная речка из леса. Без кипячения воду пить опасно.", 13, C_MUTED, true))
@@ -1280,8 +1331,11 @@ func _open_trader_modal(selected_route: String = "okolnaya") -> void:
 	v.add_child(_sep())
 	v.add_child(_make_label("ВЫБЕРИТЕ МАРШРУТ ПРОДАЖИ:", 13, C_GOLD))
 	var rrow := HBoxContainer.new()
-	rrow.add_theme_constant_override("separation", 10)
-	for rid in ["okolnaya", "podkhrebtovoe"]:
+	rrow.add_theme_constant_override("separation", 8)
+	var route_ids := ["okolnaya", "podkhrebtovoe"]
+	if GameState.is_sector_unlocked("se_road"):
+		route_ids.append("county_town")
+	for rid in route_ids:
 		var rdef: Dictionary = StoryData.TRADE_ROUTES[rid]
 		var cond: Dictionary = GameState.route_conditions[rid]
 		var is_sel: bool = (selected_route == rid)
@@ -1469,9 +1523,8 @@ func _on_chapter_completed(_cid: int) -> void:
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	btns.add_child(_make_button("Продолжить в песочнице", func():
-		GameState.chapter_finished = false
-		GameState.speed = 1
 		_close_modal()
+		GameState.enter_sandbox_from_chapter1()
 	, C_BRASS, 42, 13))
 	btns.add_child(_make_button("Начать заново", func():
 		_close_modal()
@@ -1479,4 +1532,30 @@ func _on_chapter_completed(_cid: int) -> void:
 	, C_GOLD, 42, 13))
 	v.add_child(btns)
 
+	_show_modal(v)
+
+func _open_sandbox_picker() -> void:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(_sc(720), 0)
+	v.add_theme_constant_override("separation", 10)
+	v.add_child(_make_label("Песочница — Выбор стартовой культуры", 19, C_GOLD))
+	v.add_child(_make_label("Поместье уже частично восстановлено (конюшня, кузнец, торговый агент). Выкупайте 6 соседних секторов, добывайте металл, ищите редкого скакуна и платите налог раз в 7 дней!", 13, C_MUTED, true))
+	v.add_child(_sep())
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	for cid in ["cabbage", "carrot", "corn", "apples"]:
+		var cdef: Dictionary = StoryData.CROPS[cid]
+		var chosen: String = cid
+		var b := _make_button("%s · %s" % [cdef["name"], StoryData.CROP_WORKSHOPS[cid]], func():
+			_close_modal()
+			_main_menu.visible = false
+			_set_hud_visible(true)
+			GameState.start_sandbox_game(chosen)
+		, cdef["color"], 50, 12)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
+	v.add_child(_make_button("Назад", _close_modal, C_BRASS_SOFT, 36, 13))
 	_show_modal(v)
