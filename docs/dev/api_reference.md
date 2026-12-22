@@ -165,7 +165,8 @@ tags: [noblepunk, dev, api, reference]
 - **Адаптация и стили**: `_fs(base)`, `_sc(val)`, `_relayout()`, `_panel_style(...)`, `_btn_style(...)`, `_apply_btn_theme(...)`, `_make_button(...)`, `_make_icon_action_btn(...)`, `_make_icon_only_btn(...)`, `_make_label(...)`, `_sep()`.
 - **Сборка зон экрана**: `_build_top_islands()`, `_build_quest_panel()`, `_build_inspector_panel()`, `_build_camera_bar()`, `_build_bottom_area()`, `_make_big_tile_btn(...)`, `_make_sound_tile_btn()`, `_build_main_menu()`, `_build_modal_layer()`, `_rebuild_all_ui()`.
 - **Обновление UI по сигналам**: `_refresh_all()`, `_on_time_ticked(d, h)`, `_refresh_speed_buttons()`, `_refresh_quests()` *(в песочнице рисует живой список 6 секторов)*, `_refresh_logs()`, `_refresh_inspector()`.
-- **Модальные окна**: `_show_modal(content)`, `_close_modal()`, `_open_settings_modal()`, `_show_intro_slide()`, `_show_event_modal(...)`, `_open_butler_briefing()`, `_open_hunter_dialogue()`, `_open_crop_modal()`, `_open_trader_modal(selected_route)`, `_open_relations_modal()`, `_on_chapter_completed(cid)`, `_open_sandbox_picker()`.
+- **Модальные окна**: `_show_modal(content)`, `_close_modal()`, `_open_settings_modal()` *(масштаб UI, громкость `−/+`, `Вкл/Выкл` музыки, крестик `✕`)*, `_show_intro_slide()`, `_show_event_modal(...)`, `_open_butler_briefing()`, `_open_hunter_dialogue()`, `_open_crop_modal()`, `_open_trader_modal(selected_route)`, `_open_relations_modal()`, `_on_chapter_completed(cid)`, `_open_sandbox_picker()`.
+- **Главное меню**: при активной игре (`_has_active_session == true`) показывает `_main_menu_close_btn` (`✕`) для возврата в текущую сессию.
 
 ---
 
