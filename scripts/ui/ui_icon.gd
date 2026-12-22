@@ -73,9 +73,8 @@ func _draw() -> void:
 			draw_line(c + Vector2(r * 0.12, -r * 0.20), c + Vector2(r * 0.30, r * 0.06), Color(0.56, 0.32, 0.14), lw * 0.85)
 
 		"fur":
-			# Мех / шкурка
+			# Мех / шкурка (общая)
 			var pelt := Color(0.76, 0.62, 0.48)
-			draw_circle(c + Vector2(0, -r * 0.20), r * 0.42, pelt)
 			draw_colored_polygon(PackedVector2Array([
 				c + Vector2(-r * 0.68, -r * 0.55),
 				c + Vector2(r * 0.68, -r * 0.55),
@@ -84,6 +83,45 @@ func _draw() -> void:
 				c + Vector2(-r * 0.52, r * 0.68),
 			]), pelt)
 			draw_line(c + Vector2(0, -r * 0.42), c + Vector2(0, r * 0.28), Color(0.45, 0.34, 0.24), lw * 0.8)
+
+		"fur_squirrel":
+			# Рыжая шкурка белки с пышным закрученным хвостом!
+			var sq := Color(0.88, 0.46, 0.16)
+			var sq_hi := Color(0.98, 0.68, 0.34)
+			# Пушистый хвост (справа, вверх)
+			draw_circle(c + Vector2(r * 0.44, -r * 0.18), r * 0.36, sq)
+			draw_circle(c + Vector2(r * 0.30, -r * 0.50), r * 0.28, sq_hi)
+			draw_circle(c + Vector2(r * 0.46, r * 0.18), r * 0.28, sq.darkened(0.08))
+			# Тело и голова белки
+			draw_circle(c + Vector2(-r * 0.16, r * 0.22), r * 0.38, sq)
+			draw_circle(c + Vector2(-r * 0.28, -r * 0.24), r * 0.30, sq.lightened(0.06))
+			# Ушки и глазик
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-r * 0.48, -r * 0.46), c + Vector2(-r * 0.38, -r * 0.82), c + Vector2(-r * 0.22, -r * 0.52)
+			]), sq)
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-r * 0.18, -r * 0.50), c + Vector2(-r * 0.04, -r * 0.80), c + Vector2(r * 0.04, -r * 0.44)
+			]), sq)
+			draw_circle(c + Vector2(-r * 0.40, -r * 0.26), maxf(1.2, s * 0.055), Color(0.14, 0.10, 0.08))
+
+		"fur_muskrat":
+			# Тёмно-бурая шкурка ондатры с капелькой воды (водяной зверь)!
+			var mk := Color(0.42, 0.30, 0.22)
+			var mk_hi := Color(0.58, 0.44, 0.33)
+			# Тонкий хвостик
+			draw_line(c + Vector2(r * 0.24, r * 0.46), c + Vector2(r * 0.80, r * 0.64), Color(0.24, 0.19, 0.16), lw * 0.9)
+			# Тельце (вытянутое) и светлая полоска
+			draw_circle(c + Vector2(-r * 0.08, r * 0.22), r * 0.42, mk)
+			draw_circle(c + Vector2(-r * 0.20, -r * 0.18), r * 0.32, mk_hi)
+			draw_circle(c + Vector2(-r * 0.34, -r * 0.22), maxf(1.2, s * 0.055), Color(0.12, 0.09, 0.08))
+			# Маленькие круглые ушки
+			draw_circle(c + Vector2(-r * 0.08, -r * 0.44), r * 0.12, mk.darkened(0.1))
+			# Голубая капелька воды справа сверху (маркер «водяная ондатра»)
+			var dc := c + Vector2(r * 0.54, -r * 0.36)
+			draw_circle(dc + Vector2(0, r * 0.10), r * 0.22, Color(0.36, 0.72, 0.92))
+			draw_colored_polygon(PackedVector2Array([
+				dc + Vector2(-r * 0.20, r * 0.04), dc + Vector2(0, -r * 0.32), dc + Vector2(r * 0.20, r * 0.04)
+			]), Color(0.36, 0.72, 0.92))
 
 		"crop":
 			# Колос пшеницы / урожай

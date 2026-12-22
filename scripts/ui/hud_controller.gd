@@ -278,7 +278,7 @@ func _build_top_islands() -> void:
 	add_child(_res_pill)
 
 	var rh := HBoxContainer.new()
-	rh.add_theme_constant_override("separation", int(_sc(16)))
+	rh.add_theme_constant_override("separation", int(_sc(11)))
 	rh.alignment = BoxContainer.ALIGNMENT_CENTER
 	_res_pill.add_child(rh)
 
@@ -287,7 +287,8 @@ func _build_top_islands() -> void:
 		["stone", "stone", "Камень"],
 		["gold", "gold", "Золото"],
 		["food", "food", "Еда"],
-		["furs", "fur", "Мех"],
+		["fur_squirrel", "fur_squirrel", "Белка"],
+		["fur_muskrat", "fur_muskrat", "Ондатра"],
 		["crop", "crop", "Урожай"],
 		["peasants", "workers", "Рабочие"],
 		["weapons", "weapon", "Оружие"],
@@ -654,7 +655,8 @@ func _refresh_all() -> void:
 	_res_labels["stone"].text = str(GameState.stone)
 	_res_labels["gold"].text = str(GameState.gold)
 	_res_labels["food"].text = str(int(floor(GameState.food)))
-	_res_labels["furs"].text = "%d/%d" % [GameState.fur_squirrel, GameState.fur_muskrat]
+	_res_labels["fur_squirrel"].text = str(GameState.fur_squirrel)
+	_res_labels["fur_muskrat"].text = str(GameState.fur_muskrat)
 	_res_labels["crop"].text = str(GameState.crop_stock)
 	_res_labels["peasants"].text = "%d/%d" % [GameState.get_free_peasants(), GameState.peasants_total]
 	_res_labels["weapons"].text = str(GameState.weapons_count)
@@ -1409,18 +1411,18 @@ func _open_trader_modal(selected_route: String = "okolnaya") -> void:
 	val_b.disabled = GameState.valuables_gold < 1
 	sell_grid.add_child(val_b)
 
-	var sq_b := _make_button("Мех белки (%d шт., +%d зол.)" % [GameState.fur_squirrel, int(round(GameState.fur_squirrel * 15 * r_mult.call("fur_squirrel")))], func():
+	var sq_b := _make_icon_action_btn("fur_squirrel", "Белка (%d шт., +%d зол.)" % [GameState.fur_squirrel, int(round(GameState.fur_squirrel * 15 * r_mult.call("fur_squirrel")))], func():
 		GameState.send_trade_shipment(selected_route, "fur_squirrel")
 		_open_trader_modal(selected_route)
-	, C_GREEN, 40, 12)
+	, C_GREEN, 42, 12)
 	sq_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sq_b.disabled = GameState.fur_squirrel < 1
 	sell_grid.add_child(sq_b)
 
-	var mu_b := _make_button("Мех ондатры (%d шт., +%d зол.)" % [GameState.fur_muskrat, int(round(GameState.fur_muskrat * 30 * r_mult.call("fur_muskrat")))], func():
+	var mu_b := _make_icon_action_btn("fur_muskrat", "Ондатра (%d шт., +%d зол.)" % [GameState.fur_muskrat, int(round(GameState.fur_muskrat * 30 * r_mult.call("fur_muskrat")))], func():
 		GameState.send_trade_shipment(selected_route, "fur_muskrat")
 		_open_trader_modal(selected_route)
-	, C_GREEN, 40, 12)
+	, C_GREEN, 42, 12)
 	mu_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mu_b.disabled = GameState.fur_muskrat < 1
 	sell_grid.add_child(mu_b)
